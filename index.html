@@ -1195,7 +1195,7 @@ a.btn { text-decoration: none; }
       <figure class="fig">
         <h3 class="fig-title">Cross or circle? One neuron, 25 pixels</h3>
         <div class="xo" id="xo"></div>
-        <figcaption class="fig-cap">Weights: −1 for the centre pixel, +1 for the middle of each edge, 0 elsewhere. Step function: sum above 0 gives 1 (circle), otherwise 0 (cross).</figcaption>
+        <figcaption class="fig-cap">Weights: −1 for the centre pixel and the four corners, +1 for the middle of each edge, 0 elsewhere. Step function: sum above 0 gives 1 (circle), otherwise 0 (cross).</figcaption>
         <div class="fig-tools"><button class="btn" type="button" data-replay>Replay</button></div>
       </figure>
     </div>
@@ -2023,7 +2023,7 @@ a.btn { text-decoration: none; }
       <figure class="fig">
         <h3 class="fig-title">Kreuz oder Kreis? Ein Neuron, 25 Pixel</h3>
         <div class="xo" id="xo"></div>
-        <figcaption class="fig-cap">Gewichte: −1 für das mittlere Pixel, +1 für die Mitte jeder Kante, sonst 0. Stufenfunktion: Eine Summe über 0 ergibt 1 (Kreis), sonst 0 (Kreuz).</figcaption>
+        <figcaption class="fig-cap">Gewichte: −1 für das mittlere Pixel und die vier Ecken, +1 für die Mitte jeder Kante, sonst 0. Stufenfunktion: Eine Summe über 0 ergibt 1 (Kreis), sonst 0 (Kreuz).</figcaption>
         <div class="fig-tools"><button class="btn" type="button" data-replay>Wiederholen</button></div>
       </figure>
     </div>
@@ -2240,7 +2240,7 @@ a.btn { text-decoration: none; }
       hours: 'hours studied →', pPass: 'probability of passing',
       at50: function (h) { return '50% at ≈ ' + h + ' h'; },
       logitCap: function (h) { return 'Course example: six cookery students, hours studied vs pass or fail. The fitted curve crosses 50% at about ' + h + ' hours.'; },
-      weights: 'Weights', nonZero: 'only 5 are not zero', cross: 'Cross', circle: 'Circle', crossW: 'cross', circleW: 'circle', sum: 'sum',
+      weights: 'Weights', nonZero: 'only 9 are not zero', cross: 'Cross', circle: 'Circle', crossW: 'cross', circleW: 'circle', sum: 'sum',
       layers: ['input layer', 'hidden layers', 'output layer'],
       winter: ['AI', 'WINTER'],
       events: ['Turing test', '“AI” named at Dartmouth', 'Perceptron', 'Expert systems', 'Deep Blue', 'Transformers', 'ChatGPT']
@@ -2263,7 +2263,7 @@ a.btn { text-decoration: none; }
       hours: 'Lernstunden →', pPass: 'Wahrscheinlichkeit zu bestehen',
       at50: function (h) { return '50 % bei ≈ ' + h + ' h'; },
       logitCap: function (h) { return 'Kursbeispiel: sechs Teilnehmende eines Kochkurses, Lernstunden und bestanden oder nicht. Die Kurve erreicht 50 % bei etwa ' + h + ' Stunden.'; },
-      weights: 'Gewichte', nonZero: 'nur 5 sind nicht null', cross: 'Kreuz', circle: 'Kreis', crossW: 'Kreuz', circleW: 'Kreis', sum: 'Summe',
+      weights: 'Gewichte', nonZero: 'nur 9 sind nicht null', cross: 'Kreuz', circle: 'Kreis', crossW: 'Kreuz', circleW: 'Kreis', sum: 'Summe',
       layers: ['Eingabeschicht', 'verborgene Schichten', 'Ausgabeschicht'],
       winter: ['KI-', 'WINTER'],
       events: ['Turing-Test', '„KI“ benannt (Dartmouth)', 'Perzeptron', 'Expertensysteme', 'Deep Blue', 'Transformer', 'ChatGPT']
@@ -2889,33 +2889,41 @@ a.btn { text-decoration: none; }
       var W = [];
       for (var r = 0; r < 5; r++) { W.push([0, 0, 0, 0, 0]); }
       W[2][2] = -1; W[0][2] = 1; W[2][0] = 1; W[2][4] = 1; W[4][2] = 1;
+      W[0][0] = -1; W[0][4] = -1; W[4][0] = -1; W[4][4] = -1;
       function cells(fn) {
         var h = '';
         for (var r = 0; r < 5; r++) for (var c = 0; c < 5; c++) h += fn(r, c, r * 5 + c);
         return h;
       }
       function image(rows) {
-        var sum = 0;
+        var sum = 0, pos = 0, neg = 0;
         var h = cells(function (r, c, i) {
           var isOn = rows[r][c] === '1';
-          if (isOn) sum += W[r][c];
+          if (isOn) {
+            sum += W[r][c];
+            if (W[r][c] > 0) pos++; else if (W[r][c] < 0) neg++;
+          }
           return '<span class="xo-cell' + (isOn ? ' on' : '') + (W[r][c] ? ' counts' : '') + '" style="--c:' + i + '"></span>';
         });
-        return { html: h, sum: sum };
+        return { html: h, sum: sum, pos: pos, neg: neg };
       }
       var wHtml = cells(function (r, c, i) {
         var v = W[r][c];
         return '<span class="xo-cell' + (v > 0 ? ' w-pos' : v < 0 ? ' w-neg' : '') + '" style="--c:' + i + '">' + (v ? signed(v) : '') + '</span>';
       });
       var Xi = image(cross), Oi = image(circle);
-      function verdict(sum) {
-        var out = sum > 0 ? 1 : 0;
-        return '<span class="mono">' + L.sum + ' ' + signed(sum) + ' → ' + out + '</span><br><b>' + (out ? L.circleW : L.crossW) + '</b> ✓';
+      function verdict(res) {
+        var out = res.sum > 0 ? 1 : 0;
+        var terms = [];
+        if (res.pos) terms.push(res.pos + '×(+1)');
+        if (res.neg) terms.push(res.neg + '×(−1)');
+        var calc = terms.length ? terms.join(' + ') + ' = ' + signed(res.sum) : '0';
+        return '<span class="mono">' + calc + '</span><br><b>→ ' + out + ' · ' + (out ? L.circleW : L.crossW) + ' ✓</b>';
       }
       box.innerHTML =
         '<div class="xo-col"><div class="xo-grid" aria-label="' + L.weights + '">' + wHtml + '</div><p class="xo-cap"><b>' + L.weights + '</b><br>' + L.nonZero + '</p></div>' +
-        '<div class="xo-col"><div class="xo-grid" aria-label="' + L.cross + '">' + Xi.html + '</div><p class="xo-cap">' + L.cross + ': ' + verdict(Xi.sum) + '</p></div>' +
-        '<div class="xo-col"><div class="xo-grid" aria-label="' + L.circle + '">' + Oi.html + '</div><p class="xo-cap">' + L.circle + ': ' + verdict(Oi.sum) + '</p></div>';
+        '<div class="xo-col"><div class="xo-grid" aria-label="' + L.cross + '">' + Xi.html + '</div><p class="xo-cap">' + L.cross + ': ' + verdict(Xi) + '</p></div>' +
+        '<div class="xo-col"><div class="xo-grid" aria-label="' + L.circle + '">' + Oi.html + '</div><p class="xo-cap">' + L.circle + ': ' + verdict(Oi) + '</p></div>';
     })();
 
     /* ---------- figure: network ---------- */
